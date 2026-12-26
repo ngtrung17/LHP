@@ -2,11 +2,11 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#e9f0ff">
-<title>Hiến pháp | Góc ôn tập</title><link rel="stylesheet" href="style.css"><script src="data.js" defer></script><script src="app.js" defer></script>
+<title>Hiến pháp | Góc ôn tập</title><link rel="stylesheet" href="style.css"><script src="data.js" defer></script><script src="app.js" defer></script><script src="ranking.js" defer></script>
 </head>
 <body><div class="aurora" aria-hidden="true"></div>
-<header class="top"><button class="brand" id="home" aria-label="Về trang chủ"><span class="logo">§</span><span>HIẾN PHÁP <small>GÓC ÔN TẬP</small></span></button><button class="chip" id="theme" aria-label="Đổi giao diện sáng tối">☀ <span>Giao diện</span></button></header>
-<main id="app" aria-live="polite"></main>
-<div id="toast" role="status"></div>
+<header class="top"><button class="brand" id="home" aria-label="Về trang chủ"><span class="logo">§</span><span>HIẾN PHÁP <small>GÓC ÔN TẬP</small></span></button><div class="top-actions"><button class="chip" id="rank-open" aria-label="Bảng xếp hạng">🏆 <span>BXH</span></button><button class="chip" id="account-open" aria-label="Hồ sơ của bạn"><span id="account-label">Biệt danh</span></button><button class="chip" id="theme" aria-label="Đổi giao diện sáng tối">☀ <span>Giao diện</span></button></div></header>
+<div id="rank-strip" class="rank-strip glass" aria-live="polite"></div><main id="app" aria-live="polite"></main>
+<dialog id="rank-dialog" aria-labelledby="dialog-title"><div class="dialog-inner"><div class="dialog-top"><h2 id="dialog-title">Hồ sơ</h2><button id="rank-close" class="close" aria-label="Đóng">×</button></div><div id="rank-dialog-body" class="dialog-body"></div></div></dialog><div id="toast" role="status"></div>
 <footer>Ôn tập cá nhân · Đáp án theo tài liệu sửa 10/2025 · Tiến độ lưu trên thiết bị</footer>
 </body></html>
