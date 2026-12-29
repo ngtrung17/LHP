@@ -3,25 +3,85 @@ const {chapters,questions}=window.QUIZ_DATA, app=document.querySelector("#app"),
 let profileKey=K;let saved;try{saved=JSON.parse(localStorage.getItem(profileKey))||{}}catch{saved={}};saved.stats??={};saved.history??=[];saved.bags??={};let session=null, timer=null, scope="all", reviewFilter="all";
 const h=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const save=()=>{try{localStorage.setItem(profileKey,JSON.stringify(saved))}catch{}};
-const pool=(ch="all")=>questions.filter(q=>ch==="all"||String(q.chapter)===String(ch));
+let scopeMode="all", single="1";
+const selected=new Set(), keys=Object.keys(chapters);
+const pool=(ch="all")=>ch==="all"?questions:questions.filter(q=>ch.split(",").includes(String(q.chapter)));
+const missed=q=>saved.stats[q.id]&&!saved.stats[q.id].correct&&q.correct!==null;
+function updateScope(){
+  const multi=scopeMode==="multi", all=scopeMode==="all";
+  const ids=keys.filter(k=>selected.has(k));
+  scope=all?"all":multi?ids.join(","):single;
+  if(ids.length===keys.length&&multi)scope="all";
+  const list=pool(scope), count=list.length, size=Math.min(25,count);
+  const label=all?"Tất cả các chương":multi?(ids.length?"Chương "+ids.join(", "):"Hãy chọn chương để bắt đầu"):"Chương "+single;
+  const get=s=>app.querySelector(s);
+  app.querySelectorAll("[data-scope]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.scope===scopeMode));
+  get("#single").hidden=scopeMode!=="single";
+  get("#multi").hidden=!multi;
+  get("#range").textContent=label+" · "+count+" câu";
+  get("#quick").textContent=count?"Bắt đầu ôn "+size+" câu":"Chưa chọn chương";
+  get("#quick-range").textContent=label;
+  get("#fixed-section p").textContent=count?label+" · "+count+" câu · "+Math.ceil(count/25)+" đề không trùng":label;
+  get("#fixed-section .badge").textContent=list.filter(q=>saved.stats[q.id]?.correct).length+"/"+count+" câu đúng lần gần nhất";
+  get(".sets").innerHTML=setsMarkup();
+  bindSets();
+  app.querySelectorAll("[data-action]").forEach(b=>b.disabled=!count||(b.dataset.action==="missed"&&!list.some(missed)));
+  get(".mode[data-action=random] p").textContent=(size||25)+" câu mỗi lượt, ưu tiên câu chưa gặp.";
+  get(".mode[data-action=timed] p").textContent=(size||25)+" câu ngẫu nhiên · 20 phút · Tự nộp khi hết giờ.";
+}
+function bindScope(){
+  const one=app.querySelector("#single");
+  one.value=single;
+  one.onchange=()=>{single=one.value;updateScope()};
+  app.querySelectorAll("[data-scope]").forEach(b=>b.onclick=()=>{
+    scopeMode=b.dataset.scope;
+    updateScope();
+  });
+  const boxes=app.querySelectorAll("#multi input");
+  boxes.forEach(box=>{
+    box.checked=selected.has(box.value);
+    box.onchange=()=>{
+      if(box.checked)selected.add(box.value);
+      else selected.delete(box.value);
+      updateScope();
+    };
+  });
+  app.querySelector("#clear").onclick=()=>{
+    selected.clear();
+    boxes.forEach(box=>box.checked=false);
+    updateScope();
+  };
+  updateScope();
+}
 function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function draw(ch,n){let ids=pool(ch).map(q=>q.id), key=String(ch), valid=new Set(ids);let bag=(saved.bags[key]||[]).filter(x=>valid.has(x)), out=[];if(!bag.length)bag=shuffle(ids);while(out.length<Math.min(n,ids.length)){if(!bag.length)bag=shuffle(ids.filter(x=>!out.includes(x)));const id=bag.shift();if(!out.includes(id))out.push(id)}saved.bags[key]=bag;save();return out}
 function toast(s){const el=document.querySelector("#toast");el.textContent=s;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),2400)}
 function setTheme(){document.documentElement.classList.toggle("dark",!!saved.dark);document.querySelector("#theme").innerHTML=saved.dark?"☾ <span>Giao diện</span>":"☀ <span>Giao diện</span>"}
 document.querySelector("#theme").onclick=()=>{saved.dark=!saved.dark;save();setTheme()};setTheme();
 document.querySelector("#home").onclick=()=>{if(session&&!session.done&&!confirm("Rời bài hiện tại? Tiến độ bài này sẽ không được lưu."))return; home()};
-function home(){clearInterval(timer);session=null;let learned=Object.keys(saved.stats).length,correct=Object.values(saved.stats).filter(x=>x.correct).length,best=saved.history.length?Math.max(...saved.history.map(x=>x.pct||0)):0;const n=questions.length;app.innerHTML=`<section class="hero glass"><div><div class="eyebrow">Luật Hiến pháp Việt Nam</div><h1>Học chắc.<br>Thi tự tin.</h1><p class="muted">Ngân hàng câu hỏi từ tài liệu ôn tập của bạn. Luyện từng đề, đảo câu ngẫu nhiên và theo dõi tiến độ từng ngày.</p><button class="primary" data-action="random">Bắt đầu ôn 25 câu</button></div><div class="stats"><div class="stat"><strong>${n}</strong><span>Câu hỏi đầy đủ</span></div><div class="stat"><strong>10</strong><span>Chương</span></div><div class="stat"><strong>${learned}</strong><span>Đã trả lời</span></div><div class="stat"><strong>${best}%</strong><span>Điểm cao nhất</span></div></div></section>
-<section><div class="section-head"><div><h2>Chế độ ôn tập</h2><p class="muted">Chọn cách học phù hợp với thời gian của bạn.</p></div><div class="filter"><label for="scope">Phạm vi</label><select id="scope"><option value="all">Tất cả 10 chương</option>${Object.entries(chapters).map(([k,v])=>`<option value="${k}" ${String(k)===scope?"selected":""}>Chương ${k}: ${h(v)}</option>`).join("")}</select></div></div><div class="modegrid">
-<button class="mode glass" data-action="fixed"><span class="icon">▦</span><h3>Đề cố định</h3><p>Chia 25 câu mỗi đề, không trùng nhau.</p><span class="go">Chọn đề</span></button>
+function home(){clearInterval(timer);session=null;let learned=Object.keys(saved.stats).length,best=saved.history.length?Math.max(...saved.history.map(x=>x.pct||0)):0;const n=questions.length;app.innerHTML=`<section class="hero glass"><div><div class="eyebrow">Luật Hiến pháp Việt Nam</div><h1>Học chắc.<br>Thi tự tin.</h1><p class="muted">Ngân hàng câu hỏi từ tài liệu ôn tập của bạn. Luyện từng đề, đảo câu ngẫu nhiên và theo dõi tiến độ từng ngày.</p><button id="quick" class="primary" data-action="random"></button><small id="quick-range"></small></div><div class="stats"><div class="stat"><strong>${n}</strong><span>Câu hỏi đầy đủ</span></div><div class="stat"><strong>10</strong><span>Chương</span></div><div class="stat"><strong>${learned}</strong><span>Đã trả lời</span></div><div class="stat"><strong>${best}%</strong><span>Điểm cao nhất</span></div></div></section>
+<section><div class="section-head"><h2>Phạm vi ôn tập</h2></div>
+<div class="picker glass">
+<div role="group" aria-label="Chọn phạm vi" class="scope-buttons">
+<button data-scope="all">Tất cả</button><button data-scope="single">Từng chương</button><button data-scope="multi">Chọn nhiều chương</button>
+</div>
+<select id="single" aria-label="Chọn một chương" hidden>${Object.entries(chapters).map(([k,v])=>`<option value="${k}">Chương ${k}: ${h(v)}</option>`).join("")}</select>
+<div id="multi" hidden>
+<div class="chaptergrid">${Object.entries(chapters).map(([k,v])=>`<label><input type="checkbox" value="${k}"><span><strong>Chương ${k} · ${pool(k).length} câu</strong><br>${h(v)}</span></label>`).join("")}</div>
+<button id="clear" class="chip">Bỏ chọn tất cả</button></div>
+<div id="range" role="status"></div></div>
+<div class="section-head"><h2>Chế độ ôn tập</h2></div>
+<div class="modegrid">
+<button class="mode glass" data-action="fixed"><span class="icon">▦</span><h3>Đề cố định</h3><p>Mỗi đề tối đa 25 câu, không trùng nhau.</p><span class="go">Chọn đề</span></button>
 <button class="mode glass" data-action="random"><span class="icon">⤨</span><h3>Đảo ngẫu nhiên</h3><p>25 câu mới mỗi lượt; ưu tiên không lặp cho đến hết kho.</p><span class="go">Tạo đề mới</span></button>
 <button class="mode glass" data-action="timed"><span class="icon">◷</span><h3>Thi thử</h3><p>25 câu ngẫu nhiên · 20 phút · Nộp tự động khi hết giờ.</p><span class="go">Vào phòng thi</span></button>
-<button class="mode glass" data-action="all"><span class="icon">▤</span><h3>Ôn toàn bộ</h3><p>Duyệt tất cả câu hỏi theo thứ tự và xem đáp án.</p><span class="go">Ôn tập đầy đủ</span></button></div></section>
-<section id="fixed-section"><div class="section-head"><div><h2>Đề cố định</h2><p class="muted">Toàn bộ ${n} câu chia thành ${Math.ceil(n/25)} đề không trùng, đề cuối có ${n%25||25} câu.</p></div><span class="badge">${correct}/${n} đã làm đúng lần gần nhất</span></div><div class="sets">${setsMarkup()}</div></section>
-<section><div class="section-head"><div><h2>Ôn theo chương</h2><p class="muted">Chọn chương để học trọn bộ câu hỏi liên quan.</p></div></div><div class="chaptergrid">${Object.entries(chapters).map(([k,v])=>`<button class="chapter glass" data-ch="${k}"><div class="num">${k}</div><div><span>${h(v)}</span><small>${pool(k).length} câu hỏi</small></div></button>`).join("")}</div></section>
-<section class="section-head"><div><h2>Ôn lỗi sai</h2><p class="muted">Tập trung các câu bạn đã chọn sai gần nhất.</p></div><button class="secondary" data-action="missed" ${Object.values(saved.stats).some(x=>!x.correct)?"":"disabled"}>Ôn câu sai</button></section>
+<button class="mode glass" data-action="all"><span class="icon">▤</span><h3>Ôn toàn bộ</h3><p>Xem lần lượt các câu trong phạm vi đã chọn và kiểm tra đáp án.</p><span class="go">Ôn tập đầy đủ</span></button></div></section>
+<section id="fixed-section"><div class="section-head"><div><h2>Đề cố định</h2><p class="muted"></p></div><span class="badge"></span></div><div class="sets"></div></section>
+<section><div class="section-head"><div><h2>Ôn theo chương</h2><p class="muted">Mở nhanh một chương riêng, độc lập với phạm vi đã chọn.</p></div></div><div class="chaptergrid">${Object.entries(chapters).map(([k,v])=>`<button class="chapter glass" data-ch="${k}"><div class="num">${k}</div><div><span>${h(v)}</span><small>${pool(k).length} câu hỏi</small></div></button>`).join("")}</div></section>
+<section class="section-head"><div><h2>Ôn lỗi sai</h2><p class="muted">Làm lại các câu sai lần gần nhất trong phạm vi đã chọn.</p></div><button class="secondary" data-action="missed" ${Object.values(saved.stats).some(x=>!x.correct)?"":"disabled"}>Ôn câu sai</button></section>
 <div class="notice glass">Nguồn: file câu hỏi Luật Hiến pháp bản sửa 10/2025. Bỏ qua 18 số thứ tự trống; giữ nguyên thứ tự phương án để không sai các lựa chọn kiểu “Cả A, B và C”. 1 câu chưa có đáp án không tính điểm; 1 câu bổ sung đáp án từ Điều 120 Hiến pháp 2013. Đây là công cụ ôn tập theo tài liệu, không phải bản xác nhận pháp luật hiện hành.</div>`;
-document.querySelector("#scope").value=scope;document.querySelector("#scope").onchange=e=>{scope=e.target.value;document.querySelector(".sets").innerHTML=setsMarkup();document.querySelector("#fixed-section p").textContent=`Phạm vi đã chọn: ${pool(scope).length} câu, ${Math.ceil(pool(scope).length/25)} đề không trùng.`;bindSets()};bindSets();
-app.querySelectorAll("[data-action]").forEach(b=>b.onclick=()=>{let a=b.dataset.action;if(a==="fixed"){document.querySelector("#fixed-section").scrollIntoView({behavior:"smooth"});return}if(a==="missed"){let ids=questions.filter(q=>saved.stats[q.id]&&!saved.stats[q.id].correct&&q.correct!==null).map(q=>q.id);if(ids.length)start(ids,"Ôn lỗi sai","practice");return}let p=pool(scope);if(!p.length)return; if(a==="all")start(p.map(q=>q.id),"Ôn toàn bộ","practice");else start(draw(scope,25),a==="timed"?"Thi thử · 20 phút":"Đảo ngẫu nhiên",a==="timed"?"exam":"practice")});app.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>start(pool(b.dataset.ch).map(q=>q.id),"Chương "+b.dataset.ch,"practice"));window.scrollTo(0,0)}
+bindScope();
+app.querySelectorAll("[data-action]").forEach(b=>b.onclick=()=>{let a=b.dataset.action;if(a==="fixed"){document.querySelector("#fixed-section").scrollIntoView({behavior:"smooth"});return}if(a==="missed"){let ids=pool(scope).filter(missed).map(q=>q.id);if(ids.length)start(ids,"Ôn lỗi sai","practice");return}let p=pool(scope);if(!p.length)return; if(a==="all")start(p.map(q=>q.id),"Ôn toàn bộ","practice");else start(draw(scope,25),a==="timed"?"Thi thử · 20 phút":"Đảo ngẫu nhiên",a==="timed"?"exam":"practice")});app.querySelectorAll("[data-ch]").forEach(b=>b.onclick=()=>start(pool(b.dataset.ch).map(q=>q.id),"Chương "+b.dataset.ch,"practice"));window.scrollTo(0,0)}
 function setsMarkup(){let p=pool(scope);return Array.from({length:Math.ceil(p.length/25)},(_,i)=>{let g=p.slice(i*25,i*25+25),n=g.filter(q=>saved.stats[q.id]?.correct).length;return `<button class="set glass" data-set="${i}"><strong>Đề ${String(i+1).padStart(2,"0")}</strong><small>${g.length} câu · ${n} đúng</small><div class="mini"><i style="width:${100*n/g.length}%"></i></div></button>`}).join("")}
 function bindSets(){app.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>{let i=+b.dataset.set;start(pool(scope).slice(i*25,i*25+25).map(q=>q.id),"Đề "+String(i+1).padStart(2,"0"),"practice")})}
 function start(ids,title,mode){clearInterval(timer);session={ids,title,mode,at:0,answers:{},locked:{},flags:{},start:Date.now(),deadline:mode==="exam"?Date.now()+20*60*1000:null,done:false};render();if(mode==="exam"){timer=setInterval(tick,250);tick()}window.scrollTo(0,0)}
