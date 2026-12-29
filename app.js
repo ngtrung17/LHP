@@ -3,22 +3,19 @@ const {chapters,questions}=window.QUIZ_DATA, app=document.querySelector("#app"),
 let profileKey=K;let saved;try{saved=JSON.parse(localStorage.getItem(profileKey))||{}}catch{saved={}};saved.stats??={};saved.history??=[];saved.bags??={};let session=null, timer=null, scope="all", reviewFilter="all";
 const h=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const save=()=>{try{localStorage.setItem(profileKey,JSON.stringify(saved))}catch{}};
-let scopeMode="all", single="1";
 const selected=new Set(), keys=Object.keys(chapters);
 const pool=(ch="all")=>ch==="all"?questions:questions.filter(q=>ch.split(",").includes(String(q.chapter)));
 const missed=q=>saved.stats[q.id]&&!saved.stats[q.id].correct&&q.correct!==null;
 function updateScope(){
-  const multi=scopeMode==="multi", all=scopeMode==="all";
   const ids=keys.filter(k=>selected.has(k));
-  scope=all?"all":multi?ids.join(","):single;
-  if(ids.length===keys.length&&multi)scope="all";
+  const all=ids.length===keys.length;
+  scope=all?"all":ids.join(",");
   const list=pool(scope), count=list.length, size=Math.min(25,count);
-  const label=all?"Tất cả các chương":multi?(ids.length?"Chương "+ids.join(", "):"Hãy chọn chương để bắt đầu"):"Chương "+single;
+  const label=all?"Tất cả 10 chương":ids.length?"Chương "+ids.join(", "):"Chọn ít nhất một chương";
   const get=s=>app.querySelector(s);
-  app.querySelectorAll("[data-scope]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.scope===scopeMode));
-  get("#single").hidden=scopeMode!=="single";
-  get("#multi").hidden=!multi;
-  get("#range").textContent=label+" · "+count+" câu";
+  get("#pick-all").disabled=all;
+  get("#clear").disabled=!ids.length;
+  get("#range").textContent=ids.length?label+" · "+count+" câu":label;
   get("#mistakes").textContent=list.filter(missed).length+" câu sai trong phạm vi này";
   get("#fixed-section").hidden=true;
   get("#fixed-section p").textContent=count?label+" · "+count+" câu · "+Math.ceil(count/25)+" đề không trùng":label;
@@ -30,13 +27,6 @@ function updateScope(){
   get(".mode[data-action=timed] p").textContent=(size||25)+" câu ngẫu nhiên · 20 phút · Tự nộp khi hết giờ.";
 }
 function bindScope(){
-  const one=app.querySelector("#single");
-  one.value=single;
-  one.onchange=()=>{single=one.value;updateScope()};
-  app.querySelectorAll("[data-scope]").forEach(b=>b.onclick=()=>{
-    scopeMode=b.dataset.scope;
-    updateScope();
-  });
   const boxes=app.querySelectorAll("#multi input");
   boxes.forEach(box=>{
     box.checked=selected.has(box.value);
@@ -46,6 +36,10 @@ function bindScope(){
       updateScope();
     };
   });
+  app.querySelector("#pick-all").onclick=()=>{
+    boxes.forEach(box=>{box.checked=true;selected.add(box.value)});
+    updateScope();
+  };
   app.querySelector("#clear").onclick=()=>{
     selected.clear();
     boxes.forEach(box=>box.checked=false);
@@ -75,8 +69,8 @@ function leave(fn){
 $("#home").onclick=()=>leave(home);
 document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>leave(b.dataset.page==="study"?study:practice));
 function palace(){
- const column=x=>`<g transform="translate(${x} 0)"><path d="M0 104H41V121H0Z M3 123H38L41 235H0Z M-3 237H44V248H-3Z"/>${[7,15,23,31].map(i=>`<path d="M${i} 128v102" stroke="#28203c" stroke-width="3"/>`).join("")}</g>`;
- return `<svg class="palace" aria-hidden="true" viewBox="0 0 400 300"><g fill="#eee9ff" stroke="#211931" stroke-width="3" stroke-linejoin="round"><path fill="#211931" d="M22 82 200 10 383 83 383 280H22Z"/><path d="M8 77 189 4 372 77Z M18 81H361V101H18Z"/><path fill="#ac91ff" d="M52 68 189 15 328 68Z"/><circle cx="190" cy="46" r="15" fill="#ddff68"/>${[29,85,141,197,253,309].map(column).join("")}<path d="M21 249H358V261H21Z M10 262H369V275H10Z M0 276H380V290H0Z"/></g></svg>`;
+ const column=x=>`<g transform="translate(${x} 0)"><path d="M0 104H41V121H0Z M3 123H38L41 235H0Z M-3 237H44V248H-3Z"/>${[7,15,23,31].map(i=>`<path d="M${i} 128v102" stroke="#20457b" stroke-width="3"/>`).join("")}</g>`;
+ return `<svg class="palace" aria-hidden="true" viewBox="0 0 400 300"><g fill="#f8fcff" stroke="#102847" stroke-width="3" stroke-linejoin="round"><path fill="#102847" d="M22 82 200 10 383 83 383 280H22Z"/><path d="M8 77 189 4 372 77Z M18 81H361V101H18Z"/><path fill="#80bbec" d="M52 68 189 15 328 68Z"/><circle cx="190" cy="46" r="15" fill="#ffb95d"/>${[29,85,141,197,253,309].map(column).join("")}<path d="M21 249H358V261H21Z M10 262H369V275H10Z M0 276H380V290H0Z"/></g></svg>`;
 }
 function home(){
  page("home");
@@ -98,36 +92,57 @@ function study(){
  <div class="catalog">${lessons.map((l,i)=>`<button class="glass" data-read="${i+1}"><b>${pad(i+1)}</b><div>${chapters[i+1]}<small>${l.topics.length} mục · ${saved.lastRead===i+1?"Đọc gần đây":"Sơ đồ tư duy"}</small></div><span><svg class="arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5H19V19" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></span></button>`).join("")}</div></div>`;
  app.querySelectorAll("[data-read]").forEach(b=>b.onclick=()=>read(+b.dataset.read));
 }
+function mindMap(n,title,topics,branches){
+ const half=Math.ceil(topics.length/2);
+ const nodes=topics.map(([,label],i)=>`<div class="branch tone${i}">
+  <button class="fork" aria-expanded="true" aria-controls="leaves${i}">${label}</button>
+  <ul id="leaves${i}">${branches[i].leaves.map(text=>`<li><a href="#t${i}">${text}</a></li>`).join("")}</ul>
+ </div>`);
+ return `<section id="map" class="glass">
+ <div class="row"><h2>Sơ đồ tư duy</h2><button class="chip" id="fold">Thu gọn</button></div>
+ <small>Chạm vào nhánh chính để thu mở, chạm vào ý nhỏ để xem lại bài.</small>
+ <div class="tree"><h3><small>Chương ${pad(n)}</small>${title}</h3>
+ <div class="limbs left">${nodes.slice(0,half).join("")}</div>
+ <div class="limbs right">${nodes.slice(half).join("")}</div></div></section>`;
+}
 function read(n){
  page("study");saved.lastRead=n;save();
  const {title,topics,ask,answer}=lessons[n-1];
+ const branches=window.BRANCHES[n-1];
  const refs=["hp",n,...(n===10?["vks"]:[])].map(k=>window.REFERENCES[k]).filter(Boolean);
  app.innerHTML=`<div class="reader enter"><div class="row"><button id="contents" class="chip">← Mục lục</button><a href="#map">Sơ đồ tư duy ↓</a></div>
  <header class="lesson"><div class="kicker">Chương ${pad(n)} &nbsp; / &nbsp; 10</div><h1>${chapters[n]}</h1></header>
  <div class="reading"><aside><div class="kicker">Trong chương</div>${topics.map((t,i)=>`<a href="#t${i}">${pad(i+1)} &nbsp; ${t[1]}</a>`).join("")}</aside>
- <div>${topics.map(([src,label,terms,body],i)=>`<section class="topic" id="t${i}"><small>${/^\d/.test(src)?"Slide ":""}${src}</small><h2>${label}</h2><p>${body}</p></section>`).join("")}
+ <div>${topics.map(([src,label,terms,body],i)=>`<section class="topic" id="t${i}"><small>${/^\d/.test(src)?"Slide ":""}${src}</small><h2>${label}</h2><p>${body}</p><div class="insight"><b>${branches[i].extra.match(/^(Ví dụ|Giả định|Với 500)/)?"Ví dụ":"Ghi nhớ"}</b> ${branches[i].extra.replace(/^Ví dụ, /,"").replace(/^./,c=>c.toUpperCase())}</div></section>`).join("")}
  <details class="case"><summary><small>Tự kiểm tra</small>${ask}</summary><p>${answer}</p></details>
  <p class="refs">Đọc thêm · ${refs.map(([name,url])=>`<a target="_blank" rel="noopener" href="${url}">${name} <svg class="arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5H19V19" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></a>`).join(" · ")}</p></div></div>
- <section id="map" class="glass"><div class="kicker">Sơ đồ tư duy &nbsp; / &nbsp; Chương ${pad(n)}</div><div class="tree"><h2>${title}</h2><div>${topics.map(([,label,terms],i)=>`<a href="#t${i}"><b>${label}</b><span>${terms}</span></a>`).join("")}</div></div><small>Chạm vào một nhánh để đọc lại mục tương ứng.</small></section>
+ ${mindMap(n,title,topics,branches)}
  <div class="row end"><button id="drill" class="solid">Ôn chương ${pad(n)} <svg class="arrow" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5H19V19" fill="none" stroke="currentColor" stroke-width="2.4"/></svg></button><button id="onward" class="secondary">${n===10?"Mục lục":"Chương "+pad(n+1)+" →"}</button></div></div>`;
+ const forks=[...app.querySelectorAll(".fork")];
+ function expand(b,on){
+   b.setAttribute("aria-expanded",String(on));b.nextElementSibling.hidden=!on;
+   $("#fold").textContent=forks.some(f=>f.nextElementSibling.hidden)?"Mở tất cả":"Thu gọn";
+ }
+ forks.forEach(b=>b.onclick=()=>{
+   const y=b.getBoundingClientRect().top;
+   expand(b,b.nextElementSibling.hidden);
+   window.scrollBy(0,b.getBoundingClientRect().top-y);
+ });
+ $("#fold").onclick=()=>{const on=forks.some(f=>f.nextElementSibling.hidden);forks.forEach(f=>expand(f,on))};
  $("#contents").onclick=study;
  $("#onward").onclick=()=>n===10?study():read(n+1);
- $("#drill").onclick=()=>{scopeMode="single";single=String(n);practice()};
+ $("#drill").onclick=()=>{selected.clear();selected.add(String(n));practice()};
  app.querySelectorAll('a[href^="#"]').forEach(a=>a.onclick=e=>{e.preventDefault();$(a.hash).scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"})});
 }
 
 function practice(){
  page("practice");
  app.innerHTML=`<div class="enter"><div class="kicker">Ngân hàng &nbsp; / &nbsp; 593 câu</div><h1>Ôn tập</h1>
-<section><div class="section-head"><h2>Phạm vi ôn tập</h2></div>
-<div class="picker glass">
-<div role="group" aria-label="Chọn phạm vi" class="scope-buttons">
-<button data-scope="all">Tất cả</button><button data-scope="single">Từng chương</button><button data-scope="multi">Chọn nhiều chương</button>
-</div>
-<select id="single" aria-label="Chọn một chương" hidden>${Object.entries(chapters).map(([k,v])=>`<option value="${k}">Chương ${k}: ${h(v)}</option>`).join("")}</select>
-<div id="multi" hidden>
+<section><div class="picker glass">
+<div class="row pick-head"><h2>Tự chọn</h2><div class="group"><button id="pick-all" class="primary">Chọn tất cả</button><button id="clear" class="chip">Bỏ chọn</button></div></div>
+<div id="multi">
 <div class="chaptergrid">${Object.entries(chapters).map(([k,v])=>`<label><input type="checkbox" value="${k}"><span><strong>Chương ${k} · ${pool(k).length} câu</strong><br>${h(v)}</span></label>`).join("")}</div>
-<button id="clear" class="chip">Bỏ chọn tất cả</button></div>
+</div>
 <div id="range" role="status"></div></div>
 <div class="section-head"><h2>Chế độ ôn tập</h2></div>
 <div class="modegrid">
